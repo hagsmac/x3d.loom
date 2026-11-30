@@ -16,9 +16,12 @@ const files = {
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
 <script type="module">import * as THREE from 'three'; import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'; window.THREE = THREE; window.GLTFExporter = GLTFExporter;
 const add = (s) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = no; document.body.appendChild(e); });
-window.pageReady = add('/bundle-body.js').then(() => add('/bg.js')).then(async () => { const b = new Body(document.getElementById('c'), { tone: 'none', fontBase: '/x/' }); await b.init(); X3DSAI.setBody(b); window.__body = b; });
+window.pageReady = add('/bundle-body.js').then(() => add('/bg.js')).then(async () => { const b = new Body(document.getElementById('c'), { tone: 'none', fontBase: '/x/' }); await b.init(); X3DSAI.setBody(b); window.__body = b;
+  // the clocks stand still here: a running loop would be exported part-way through its cycle, and its field would move on again before toGltf compares the two (the ROUTE is then kept or dropped by chance)
+  window.__R.tickTimeSensor = () => {}; });
 window.load = async (xml) => { await window.pageReady; const sc = await X3DSAI.B.createX3DFromString(xml); await X3DSAI.B.replaceWorld(sc); for (let i = 0; i < 3; i++) await X3DSAI.B.nextFrame(); };
 window.build = async () => {
+  const running = __body.world.nodes.filter((n) => n.type === 'TimeSensor' && n.state && n.state.active); if (running.length) throw new Error('captured while a clock runs: ' + running.map((n) => n.def || n.id).join(', '));
   const b = __body, w = b.world, B = X3DBehaviourGltf, names = new Map(), used = new Set();
   for (const n of w.nodes) { const r = b.rec.get(n.id); if (!r || !r.tn || !r.tn.isObject3D || names.has(n) || !(r.kids || n.type === 'Shape')) continue;   /* only nodes with an object of their own: a Viewpoint's or a light's record points at another */ let nm = n.def || ('x3d_' + n.id); while (used.has(nm)) nm += '_'; used.add(nm); names.set(n, nm); r.tn.name = nm; }
   const nameOf = (n) => names.get(n) || n.def || ('x3d_' + n.id);
